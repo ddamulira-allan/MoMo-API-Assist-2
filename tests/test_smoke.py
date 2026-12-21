@@ -1,0 +1,33 @@
+from fastapi.testclient import TestClient
+from app.errors import ERROR_CATALOGUE, TICKETS, create_ticket
+from app.main import app
+
+client = TestClient(app)
+
+def test_health():
+    r = client.get("/health")
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+
+def test_chat_requires_user_last():
+    r = client.post("/chat", json={"messages": []})
+    assert r.status_code == 400
+
+def test_chat_rejects_bad_role():
+    r = client.post("/chat", json={"messages": [{"role":"system","content":"hi"}]})
+    assert r.status_code == 422
+
+def test_error_catalogue_complete():
+    for code in ("NOT_ENOUGH_FUNDS","PAYER_NOT_FOUND","TRANSACTION_NOT_FOUND",
+                 "PAYEE_NOT_ALLOWED_TO_RECEIVE","SENDER_ACCOUNT_NOT_ACTIVE",
+                 "COULD_NOT_PERFORM_TRANSACTION","PAYER_LIMIT_REACHED",
+                 "PAYEE_LIMIT_REACHED","RESOURCE_ALREADY_EXIST",
+                 "PAYEE_NOT_FOUND","VALIDATION_ERROR"):
+        assert code in ERROR_CATALOGUE
+        d, a = ERROR_CATALOGUE[code]
+        assert d and a
+
+def test_create_ticket():
+    before = len(TICKETS)
+    t = create_ticket("test", "details", "high")
+    assert t["status"] == "created" and t["ticket_id"].startswith("SUP-")
+    assert len(TICKETS) == before + 1

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MoMo Assist</title>
+<style>
+  :root { --brand:#ffcb05; --ink:#111; --bg:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:760px; margin:0 auto; height:100dvh; display:flex; flex-direction:column; }
+  header { padding:14px 18px; background:var(--brand); font-weight:700; display:flex; gap:10px; align-items:center; }
+  header small { font-weight:400; opacity:.7; }
+  #log { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; }
+  .msg { max-width:85%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; }
+  .user { align-self:flex-end; background:#111; color:#fff; border-bottom-right-radius:4px; }
+  .bot  { align-self:flex-start; background:#fff; border:1px solid #e3e5e8; border-bottom-left-radius:4px; }
+  .bot code, .bot pre { background:#f2f3f5; border-radius:6px; }
+  .bot pre { padding:10px; overflow-x:auto; font-size:13px; }
+  form { display:flex; gap:8px; padding:12px; border-top:1px solid #e3e5e8; background:#fff; }
+  textarea { flex:1; resize:none; height:48px; padding:10px 12px; border:1px solid #d5d8dc; border-radius:10px; font:inherit; }
+  button { padding:0 20px; border:0; border-radius:10px; background:#111; color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .typing { align-self:flex-start; color:#777; font-style:italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>MoMo Assist <small>API support · read-only</small></header>
+  <div id="log"></div>
+  <form id="form">
+    <textarea id="input" placeholder="Ask about MoMo APIs…"></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+</div>
+<script>
+const API = window.MOMO_AGENT_URL || "/chat";
+const log = document.getElementById("log");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+const history = [];
+function add(role, text) {
+  const el = document.createElement("div");
+  el.className = "msg " + (role === "user" ? "user" : "bot");
+  el.textContent = text;
+  log.appendChild(el); log.scrollTop = log.scrollHeight; return el;
+}
+function addTyping() {
+  const el = document.createElement("div");
+  el.className = "typing"; el.textContent = "MoMo Assist is typing…";
+  log.appendChild(el); log.scrollTop = log.scrollHeight; return el;
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = input.value.trim(); if (!text) return;
+  input.value = ""; add("user", text); history.push({role:"user", content:text});
+  send.disabled = true; const typing = addTyping();
+  try {
+    const res = await fetch(API, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({messages: history.slice(-20)})});
+    const data = await res.json(); typing.remove();
+    const reply = data.reply || "Sorry, something went wrong.";
+    add("assistant", reply); history.push({role:"assistant", content:reply});
+  } catch (err) {
+    typing.remove(); add("assistant", "I couldn't reach the support service. Please try again.");
+  } finally { send.disabled = false; input.focus(); }
+});
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+</script>
+</body>
+</html>
