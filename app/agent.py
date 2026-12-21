@@ -1,12 +1,14 @@
 import os
 import re
 import httpx
+from dotenv import load_dotenv
 from .errors import ERROR_CATALOGUE, create_ticket
 from .momo_client import MoMoClient, MoMoError
 from .prompts import SYSTEM_PROMPT
 
+load_dotenv()
 gemini_api_key = os.getenv("GEMINI_API_KEY")
-gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 gemini_base_url = os.getenv(
     "GEMINI_BASE_URL",
     "https://generativelanguage.googleapis.com/v1beta",
