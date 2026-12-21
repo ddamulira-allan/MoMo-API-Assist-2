@@ -26,16 +26,16 @@ requirements.
 
 3. Open [http://localhost:8000](http://localhost:8000) in a browser.
 
-The app starts without any API keys. Without `OPENAI_API_KEY`, it uses a limited
+The app starts without any API keys. Without `GEMINI_API_KEY`, it uses a limited
 local mode that can look up built-in error codes and provide basic sandbox setup
 guidance. Live MoMo API lookups are unavailable in that mode. To enable the full
-AI assistant, set `OPENAI_API_KEY`; to enable live MoMo lookups, also configure
+AI assistant, set `GEMINI_API_KEY`; to enable live MoMo lookups, also configure
 `MOMO_API_USER`, `MOMO_API_KEY`, `MOMO_COLLECTION_KEY`, and
 `MOMO_DISBURSEMENT_KEY` in the environment. The MoMo credentials are only
 required for live API operations. Without them, the assistant can still answer
 general MoMo API questions using its provided guidance and model knowledge, but
 cannot retrieve live account or transaction data. In a Render deployment, set
-`OPENAI_API_KEY` as the service's secret environment variable; no MoMo keys are
+`GEMINI_API_KEY` as the service's secret environment variable; no MoMo keys are
 needed for knowledge-based support.
 
 Local support tickets are held in memory for the lifetime of the running process;

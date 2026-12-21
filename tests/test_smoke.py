@@ -37,7 +37,7 @@ def test_create_ticket():
     assert t["status"] == "created" and t["ticket_id"].startswith("SUP-")
     assert len(TICKETS) == before + 1
 
-def test_chat_works_without_openai_key(monkeypatch):
+def test_chat_works_without_gemini_key(monkeypatch):
     monkeypatch.setattr(agent, "client", None)
     r = client.post("/chat", json={"messages": [
         {"role": "user", "content": "What does PAYER_NOT_FOUND mean?"}

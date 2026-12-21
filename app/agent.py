@@ -1,13 +1,25 @@
-import json
 import os
 import re
-from openai import AsyncOpenAI
+import httpx
 from .errors import ERROR_CATALOGUE, create_ticket
 from .momo_client import MoMoClient, MoMoError
 from .prompts import SYSTEM_PROMPT
 
-api_key = os.getenv("OPENAI_API_KEY")
-client = AsyncOpenAI(api_key=api_key) if api_key else None
+gemini_api_key = os.getenv("GEMINI_API_KEY")
+gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+gemini_base_url = os.getenv(
+    "GEMINI_BASE_URL",
+    "https://generativelanguage.googleapis.com/v1beta",
+).rstrip("/")
+client = (
+    httpx.AsyncClient(
+        base_url=gemini_base_url,
+        headers={"x-goog-api-key": gemini_api_key},
+        timeout=30,
+    )
+    if gemini_api_key
+    else None
+)
 momo = MoMoClient()
 
 TOOLS = [
@@ -106,29 +118,76 @@ async def run_agent(history: list[dict]) -> str:
         return _run_local_agent(history)
 
     tools = _available_tools()
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history]
+    contents = []
+    for message in history:
+        role = "model" if message["role"] == "assistant" else "user"
+        contents.append({"role": role, "parts": [{"text": message["content"]}]})
+
+    declarations = [
+        {
+            "name": tool["function"]["name"],
+            "description": tool["function"]["description"],
+            "parameters": tool["function"]["parameters"],
+        }
+        for tool in tools
+    ]
+    payload = {
+        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": contents,
+        "tools": [{"function_declarations": declarations}] if declarations else [],
+        "toolConfig": {
+            "functionCallingConfig": {"mode": "AUTO"},
+        },
+        "generationConfig": {"temperature": 0.2},
+    }
+
+    model_path = f"/models/{gemini_model}:generateContent"
     for _ in range(5):
-        resp = await client.chat.completions.create(
-            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-            messages=messages, tools=tools, tool_choice="auto", temperature=0.2,
-        )
-        msg = resp.choices[0].message
-        if not msg.tool_calls:
-            return msg.content or "I couldn't produce an answer. Please rephrase or ask to escalate."
-        messages.append({"role": "assistant", "content": msg.content,
-                         "tool_calls": [
-                             {"id": tc.id, "type": "function",
-                              "function": {"name": tc.function.name,
-                                           "arguments": tc.function.arguments}}
-                             for tc in msg.tool_calls]})
-        for tc in msg.tool_calls:
-            try:
-                args = json.loads(tc.function.arguments or "{}")
-            except json.JSONDecodeError:
-                args = {}
-            result = await _run_tool(tc.function.name, args)
-            messages.append({"role": "tool", "tool_call_id": tc.id,
-                             "content": json.dumps(result)})
+        try:
+            response = await client.post(model_path, json=payload)
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            detail = exc.response.text[:300]
+            return f"The Gemini AI service returned an error (HTTP {exc.response.status_code}). {detail}"
+        except httpx.RequestError as exc:
+            return f"The Gemini AI service is unavailable: {str(exc)[:300]}"
+
+        data = response.json()
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return "I couldn't produce an answer. Please rephrase or ask to escalate."
+
+        model_content = candidates[0].get("content") or {}
+        parts = model_content.get("parts") or []
+        function_calls = [
+            part["functionCall"]
+            for part in parts
+            if "functionCall" in part
+        ]
+        if not function_calls:
+            text = "".join(
+                part.get("text", "")
+                for part in parts
+                if "text" in part
+            )
+            return text or "I couldn't produce an answer. Please rephrase or ask to escalate."
+
+        payload["contents"].append(model_content)
+        function_response_parts = []
+        for function_call in function_calls:
+            name = function_call.get("name", "")
+            args = function_call.get("args") or {}
+            result = await _run_tool(name, args)
+            function_response_parts.append({
+                "functionResponse": {
+                    "name": name,
+                    "response": result,
+                },
+            })
+        payload["contents"].append({
+            "role": "user",
+            "parts": function_response_parts,
+        })
     return ("I wasn't able to resolve this automatically. Please say 'create a ticket' "
             "and I'll escalate it to the support team.")
 
@@ -158,7 +217,7 @@ def _run_local_agent(history: list[dict]) -> str:
         "refund status", "check status", "balance", "account active", "userinfo",
     )):
         return (
-            "I can't query live MoMo data in local mode. Configure OPENAI_API_KEY for "
+            "I can't query live MoMo data in local mode. Configure GEMINI_API_KEY for "
             "AI-assisted tool routing and the required MoMo API credentials for live "
             "lookups. No request was sent to MoMo."
         )
@@ -173,7 +232,7 @@ def _run_local_agent(history: list[dict]) -> str:
         )
 
     return (
-        "MoMo Assist is running in local mode because OPENAI_API_KEY is not set. "
+        "MoMo Assist is running in local mode because GEMINI_API_KEY is not set. "
         "I can look up known MoMo error codes and provide basic sandbox setup "
         "guidance, but I can't generate AI answers or query live MoMo data. "
         "Ask about a known error code, or configure the optional API keys for full functionality."
