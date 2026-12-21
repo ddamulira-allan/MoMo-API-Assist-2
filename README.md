@@ -32,7 +32,11 @@ guidance. Live MoMo API lookups are unavailable in that mode. To enable the full
 AI assistant, set `OPENAI_API_KEY`; to enable live MoMo lookups, also configure
 `MOMO_API_USER`, `MOMO_API_KEY`, `MOMO_COLLECTION_KEY`, and
 `MOMO_DISBURSEMENT_KEY` in the environment. The MoMo credentials are only
-required for the corresponding live API operations.
+required for live API operations. Without them, the assistant can still answer
+general MoMo API questions using its provided guidance and model knowledge, but
+cannot retrieve live account or transaction data. In a Render deployment, set
+`OPENAI_API_KEY` as the service's secret environment variable; no MoMo keys are
+needed for knowledge-based support.
 
 Local support tickets are held in memory for the lifetime of the running process;
 they are not delivered to an external support system.

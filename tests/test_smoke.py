@@ -54,3 +54,11 @@ def test_momo_client_reports_missing_credentials(monkeypatch):
     momo = MoMoClient()
     with pytest.raises(MoMoError, match="MOMO_NOT_CONFIGURED"):
         asyncio.run(momo.request_to_pay_status("reference-id"))
+
+def test_unconfigured_momo_credentials_disable_live_tools(monkeypatch):
+    monkeypatch.setattr(agent.momo, "api_user", None)
+    monkeypatch.setattr(agent.momo, "api_key", None)
+    monkeypatch.setattr(agent.momo, "collection_key", None)
+    monkeypatch.setattr(agent.momo, "disbursement_key", None)
+    tools = {tool["function"]["name"] for tool in agent._available_tools()}
+    assert tools == {"momo_lookup_error_code", "create_support_ticket"}

@@ -49,6 +49,17 @@ TOOLS = [
             "required": ["subject", "details"]}}},
 ]
 
+NON_LIVE_TOOLS = {"momo_lookup_error_code", "create_support_ticket"}
+
+
+def _available_tools() -> list[dict]:
+    if momo.live_api_configured:
+        return TOOLS
+    return [
+        tool for tool in TOOLS
+        if tool["function"]["name"] in NON_LIVE_TOOLS
+    ]
+
 
 def _mask(msisdn: str) -> str:
     return msisdn[:4] + "****" + msisdn[-3:] if len(msisdn) > 8 else "****"
@@ -94,11 +105,12 @@ async def run_agent(history: list[dict]) -> str:
     if client is None:
         return _run_local_agent(history)
 
+    tools = _available_tools()
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history]
     for _ in range(5):
         resp = await client.chat.completions.create(
             model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-            messages=messages, tools=TOOLS, tool_choice="auto", temperature=0.2,
+            messages=messages, tools=tools, tool_choice="auto", temperature=0.2,
         )
         msg = resp.choices[0].message
         if not msg.tool_calls:

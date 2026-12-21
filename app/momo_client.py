@@ -28,6 +28,15 @@ class MoMoClient:
         self._token_exp: float = 0.0
         self._http = httpx.AsyncClient(timeout=20)
 
+    @property
+    def live_api_configured(self) -> bool:
+        return all((
+            self.api_user,
+            self.api_key,
+            self.collection_key,
+            self.disbursement_key,
+        ))
+
     async def _get_token(self) -> str:
         if self._token and time.time() < self._token_exp - 60:
             return self._token
