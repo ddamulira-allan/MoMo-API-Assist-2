@@ -7,21 +7,9 @@ services:
     startCommand: gunicorn app.main:app -w 2 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT
     healthCheckPath: /health
     envVars:
-      - key: OPENAI_API_KEY
-        sync: false
       - key: OPENAI_MODEL
         value: gpt-4o-mini
       - key: MOMO_BASE_URL
         value: https://sandbox.momodeveloper.mtn.com
       - key: MOMO_TARGET_ENVIRONMENT
         value: sandbox
-      - key: MOMO_API_USER
-        sync: false
-      - key: MOMO_API_KEY
-        sync: false
-      - key: MOMO_COLLECTION_KEY
-        sync: false
-      - key: MOMO_DISBURSEMENT_KEY
-        sync: false
-      - key: ALLOWED_ORIGINS
-        sync: false

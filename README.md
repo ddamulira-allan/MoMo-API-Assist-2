@@ -18,15 +18,24 @@ requirements.
    pip install -r requirements.txt
    ```
 
-2. Copy `.env.example` to `.env` and add the required OpenAI and MoMo credentials.
-
-3. Start the server:
+2. Start the server:
 
    ```bash
    uvicorn app.main:app --reload
    ```
 
-4. Open [http://localhost:8000](http://localhost:8000) in a browser.
+3. Open [http://localhost:8000](http://localhost:8000) in a browser.
+
+The app starts without any API keys. Without `OPENAI_API_KEY`, it uses a limited
+local mode that can look up built-in error codes and provide basic sandbox setup
+guidance. Live MoMo API lookups are unavailable in that mode. To enable the full
+AI assistant, set `OPENAI_API_KEY`; to enable live MoMo lookups, also configure
+`MOMO_API_USER`, `MOMO_API_KEY`, `MOMO_COLLECTION_KEY`, and
+`MOMO_DISBURSEMENT_KEY` in the environment. The MoMo credentials are only
+required for the corresponding live API operations.
+
+Local support tickets are held in memory for the lifetime of the running process;
+they are not delivered to an external support system.
 
 ### Chat with MoMo Assist
 

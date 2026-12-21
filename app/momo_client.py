@@ -19,10 +19,10 @@ class MoMoClient:
         self.base_url = os.getenv(
             "MOMO_BASE_URL", "https://sandbox.momodeveloper.mtn.com"
         ).rstrip("/")
-        self.api_user = os.environ["MOMO_API_USER"]
-        self.api_key = os.environ["MOMO_API_KEY"]
-        self.collection_key = os.environ["MOMO_COLLECTION_KEY"]
-        self.disbursement_key = os.environ["MOMO_DISBURSEMENT_KEY"]
+        self.api_user = os.getenv("MOMO_API_USER")
+        self.api_key = os.getenv("MOMO_API_KEY")
+        self.collection_key = os.getenv("MOMO_COLLECTION_KEY")
+        self.disbursement_key = os.getenv("MOMO_DISBURSEMENT_KEY")
         self.target_env = os.getenv("MOMO_TARGET_ENVIRONMENT", "sandbox")
         self._token: str | None = None
         self._token_exp: float = 0.0
@@ -31,6 +31,12 @@ class MoMoClient:
     async def _get_token(self) -> str:
         if self._token and time.time() < self._token_exp - 60:
             return self._token
+        if not self.api_user or not self.api_key or not self.collection_key:
+            raise MoMoError(
+                "MOMO_NOT_CONFIGURED",
+                "Live MoMo API access requires MOMO_API_USER, MOMO_API_KEY, "
+                "and MOMO_COLLECTION_KEY.",
+            )
         r = await self._http.post(
             f"{self.base_url}/collection/token/",
             auth=(self.api_user, self.api_key),
@@ -46,7 +52,12 @@ class MoMoClient:
         self._token_exp = time.time() + int(data.get("expires_in", 3600))
         return self._token
 
-    async def _get(self, path: str, key: str) -> dict[str, Any]:
+    async def _get(self, path: str, key: str | None) -> dict[str, Any]:
+        if not key:
+            raise MoMoError(
+                "MOMO_NOT_CONFIGURED",
+                "The subscription key for this MoMo API is not configured.",
+            )
         token = await self._get_token()
         r = await self._http.get(
             f"{self.base_url}{path}",

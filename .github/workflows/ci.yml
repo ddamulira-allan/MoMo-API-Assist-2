@@ -21,10 +21,4 @@ jobs:
           pip install -r requirements.txt
           pip install pytest
       - name: Run tests
-        env:
-          OPENAI_API_KEY: test-key
-          MOMO_API_USER: 00000000-0000-0000-0000-000000000000
-          MOMO_API_KEY: test
-          MOMO_COLLECTION_KEY: test
-          MOMO_DISBURSEMENT_KEY: test
         run: pytest -q

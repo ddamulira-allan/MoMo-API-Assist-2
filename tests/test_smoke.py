@@ -1,5 +1,10 @@
+import asyncio
+
+import pytest
 from fastapi.testclient import TestClient
 from app.errors import ERROR_CATALOGUE, TICKETS, create_ticket
+from app import agent
+from app.momo_client import MoMoClient, MoMoError
 from app.main import app
 
 client = TestClient(app)
@@ -31,3 +36,21 @@ def test_create_ticket():
     t = create_ticket("test", "details", "high")
     assert t["status"] == "created" and t["ticket_id"].startswith("SUP-")
     assert len(TICKETS) == before + 1
+
+def test_chat_works_without_openai_key(monkeypatch):
+    monkeypatch.setattr(agent, "client", None)
+    r = client.post("/chat", json={"messages": [
+        {"role": "user", "content": "What does PAYER_NOT_FOUND mean?"}
+    ]})
+    assert r.status_code == 200
+    assert "Payer does not exist." in r.json()["reply"]
+
+def test_momo_client_reports_missing_credentials(monkeypatch):
+    for name in (
+        "MOMO_API_USER", "MOMO_API_KEY", "MOMO_COLLECTION_KEY",
+        "MOMO_DISBURSEMENT_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    momo = MoMoClient()
+    with pytest.raises(MoMoError, match="MOMO_NOT_CONFIGURED"):
+        asyncio.run(momo.request_to_pay_status("reference-id"))

@@ -1,11 +1,13 @@
 import json
 import os
+import re
 from openai import AsyncOpenAI
 from .errors import ERROR_CATALOGUE, create_ticket
 from .momo_client import MoMoClient, MoMoError
 from .prompts import SYSTEM_PROMPT
 
-client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+api_key = os.getenv("OPENAI_API_KEY")
+client = AsyncOpenAI(api_key=api_key) if api_key else None
 momo = MoMoClient()
 
 TOOLS = [
@@ -89,6 +91,9 @@ async def _run_tool(name: str, args: dict) -> dict:
 
 
 async def run_agent(history: list[dict]) -> str:
+    if client is None:
+        return _run_local_agent(history)
+
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history]
     for _ in range(5):
         resp = await client.chat.completions.create(
@@ -114,3 +119,50 @@ async def run_agent(history: list[dict]) -> str:
                              "content": json.dumps(result)})
     return ("I wasn't able to resolve this automatically. Please say 'create a ticket' "
             "and I'll escalate it to the support team.")
+
+
+def _run_local_agent(history: list[dict]) -> str:
+    question = next(
+        (message["content"] for message in reversed(history)
+         if message["role"] == "user"),
+        "",
+    )
+    normalized = question.upper()
+
+    for code, (description, action) in ERROR_CATALOGUE.items():
+        if re.search(rf"(?<![A-Z0-9_]){re.escape(code)}(?![A-Z0-9_])", normalized):
+            return f"{code}: {description}\n\nRecommended action: {action}"
+
+    lowered = question.lower()
+    if any(phrase in lowered for phrase in ("create a ticket", "support ticket", "escalate")):
+        ticket = create_ticket("Local support request", question)
+        return (
+            f"Created local ticket {ticket['ticket_id']}. It is stored only in this "
+            "running app and has not been sent to a support team."
+        )
+
+    if any(term in lowered for term in (
+        "transaction status", "request to pay status", "transfer status",
+        "refund status", "check status", "balance", "account active", "userinfo",
+    )):
+        return (
+            "I can't query live MoMo data in local mode. Configure OPENAI_API_KEY for "
+            "AI-assisted tool routing and the required MoMo API credentials for live "
+            "lookups. No request was sent to MoMo."
+        )
+
+    if any(term in lowered for term in ("sandbox", "authentication", "auth", "token", "apiuser")):
+        return (
+            "For sandbox integrations, use "
+            "https://sandbox.momodeveloper.mtn.com with "
+            "X-Target-Environment: sandbox. Provision an API user and API key, then "
+            "request a token from /collection/token/ using Basic Auth. I'm in local "
+            "mode, so this is a limited built-in answer rather than an AI-generated one."
+        )
+
+    return (
+        "MoMo Assist is running in local mode because OPENAI_API_KEY is not set. "
+        "I can look up known MoMo error codes and provide basic sandbox setup "
+        "guidance, but I can't generate AI answers or query live MoMo data. "
+        "Ask about a known error code, or configure the optional API keys for full functionality."
+    )
