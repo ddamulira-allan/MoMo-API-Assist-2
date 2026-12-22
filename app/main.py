@@ -12,7 +12,7 @@ from .agent import run_agent
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("momo-assist")
 
-app = FastAPI(title="MoMo Assist", version="1.0.0")
+app = FastAPI(title="MoMo API AI Assist", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("ALLOWED_ORIGINS", "*").split(","),

@@ -234,7 +234,7 @@ def _run_local_agent(history: list[dict]) -> str:
         )
 
     return (
-        "MoMo Assist is running in local mode because GEMINI_API_KEY is not set. "
+        "MoMo API AI Assist is running in local mode because GEMINI_API_KEY is not set. "
         "I can look up known MoMo error codes and provide basic sandbox setup "
         "guidance, but I can't generate AI answers or query live MoMo data. "
         "Ask about a known error code, or configure the optional API keys for full functionality."

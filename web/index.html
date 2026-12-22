@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>MoMo Assist</title>
+<title>MoMo API AI Assist</title>
 <style>
   :root {
     color-scheme: light;
@@ -212,14 +212,14 @@
   <header>
     <div class="brand-mark" aria-hidden="true">M</div>
     <div class="brand-copy">
-      <div class="brand-title">MoMo Assist</div>
+      <div class="brand-title">MoMo API AI Assist</div>
       <div class="brand-subtitle">MTN MoMo API support · Read-only</div>
     </div>
     <div class="status">Ready to help</div>
   </header>
   <main id="log" role="log" aria-live="polite" aria-relevant="additions">
     <section class="welcome" id="welcome">
-      <div class="welcome-tag">MoMo API support</div>
+      <div class="welcome-tag">MoMo API AI Assist - AI enabled</div>
       <h1>How can I help you today?</h1>
       <p>Ask a question about MoMo APIs, troubleshoot an error, or check a transaction.</p>
       <div class="suggestions" aria-label="Suggested questions">
@@ -261,7 +261,7 @@ document.querySelector(".suggestions").addEventListener("click", (e) => {
 });
 function addTyping() {
   const el = document.createElement("div");
-  el.className = "typing"; el.textContent = "MoMo Assist is typing…";
+  el.className = "typing"; el.textContent = "MoMo API AI Assist is typing…";
   log.appendChild(el); log.scrollTop = log.scrollHeight; return el;
 }
 form.addEventListener("submit", async (e) => {
