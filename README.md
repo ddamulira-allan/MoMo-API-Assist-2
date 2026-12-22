@@ -52,12 +52,11 @@ they are not delivered to an external support system.
 
 ### Optional Google Sheets Q&A logging
 
-The browser chat does not save conversations. Other API clients can explicitly
-opt in by sending `"save_to_drive": true` with a `/chat` request; only the
-latest question and its reply, plus a UTC timestamp, are appended. Phone numbers
-and UUID-formatted references are redacted before saving. API clients must get
-user consent and warn users not to include other personal or sensitive
-information.
+The browser chat automatically saves each latest question and its reply, plus
+a UTC timestamp. Other API clients can opt in by sending
+`"save_to_drive": true` with a `/chat` request. Phone numbers and UUID-formatted
+references are redacted before saving. The browser indicates that chats are
+logged; users should avoid including other personal or sensitive information.
 
 To configure the integration:
 
@@ -79,7 +78,8 @@ To configure the integration:
    is missing, the app looks for or creates `MoMo API Q&A Log` in the configured
    Drive folder instead.
 
-The API reports when an opted-in save fails without discarding the AI reply.
+The API reports when a save fails without discarding the AI reply; the browser
+also displays a save-failure notice.
 Saved entries are a review queue, not automatic model training: verify useful
 answers, then add generalized, trusted guidance to `knowledge.md` to make it
 available to the assistant.

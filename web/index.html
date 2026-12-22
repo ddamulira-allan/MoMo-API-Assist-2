@@ -180,6 +180,7 @@
   #send:disabled { opacity: .55; cursor: not-allowed; }
   .composer-hint { margin: 8px 2px 0; color: var(--muted); font-size: 11px; }
   .typing { align-self: flex-start; color: var(--muted); font-style: italic; }
+  .save-warning { align-self: flex-start; color: #8a3d00; font-size: 12px; }
   @media (max-width: 600px) {
     body { padding: 0; }
     .wrap {
@@ -265,7 +266,7 @@
       <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask about MoMo APIs…"></textarea>
       <button id="send" type="submit">Send</button>
     </form>
-    <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
+    <div class="composer-hint">Questions and replies are saved to Google Sheets. Avoid sharing sensitive information. Enter to send · Shift + Enter for a new line</div>
   </div>
 </div>
 <script>
@@ -301,10 +302,16 @@ form.addEventListener("submit", async (e) => {
   send.disabled = true; const typing = addTyping();
   try {
     const res = await fetch(API, {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({messages: history.slice(-20)})});
+      body: JSON.stringify({messages: history.slice(-20), save_to_drive:true})});
     const data = await res.json(); typing.remove();
     const reply = data.reply || "Sorry, something went wrong.";
     add("assistant", reply); history.push({role:"assistant", content:reply});
+    if (!data.saved) {
+      const notice = document.createElement("div");
+      notice.className = "save-warning";
+      notice.textContent = data.save_error || "This response could not be saved to the Q&A log.";
+      log.appendChild(notice); log.scrollTop = log.scrollHeight;
+    }
   } catch (err) {
     typing.remove(); add("assistant", "I couldn't reach the support service. Please try again.");
   } finally { send.disabled = false; input.focus(); }
