@@ -46,6 +46,8 @@ async def _find_or_create_sheet(
             "spaces": "drive",
             "pageSize": 1,
             "fields": "files(id,name)",
+            "includeItemsFromAllDrives": True,
+            "supportsAllDrives": True,
         },
         headers=headers,
     )
@@ -56,7 +58,7 @@ async def _find_or_create_sheet(
 
     response = await client.post(
         "https://www.googleapis.com/drive/v3/files",
-        params={"fields": "id"},
+        params={"fields": "id", "supportsAllDrives": True},
         headers=headers,
         json={
             "name": _SHEET_NAME,

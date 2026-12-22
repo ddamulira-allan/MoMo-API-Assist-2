@@ -231,7 +231,10 @@ def test_google_sheets_creates_log_in_configured_drive_folder(monkeypatch):
     get_request, create_request, append_request = captured["requests"]
     assert get_request[0] == "get"
     assert "provided-folder-id" in get_request[2]["params"]["q"]
+    assert get_request[2]["params"]["includeItemsFromAllDrives"] is True
+    assert get_request[2]["params"]["supportsAllDrives"] is True
     assert create_request[0] == "post"
+    assert create_request[2]["params"]["supportsAllDrives"] is True
     assert create_request[2]["json"]["parents"] == ["provided-folder-id"]
     assert create_request[2]["json"]["name"] == "MoMo API Q&A Log"
     assert append_request[1].endswith("/created-sheet-id/values/Sheet1%21A%3AC:append")
