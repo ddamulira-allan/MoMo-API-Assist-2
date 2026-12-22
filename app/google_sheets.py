@@ -28,6 +28,24 @@ def _redact_sensitive_values(text: str) -> str:
     return _PHONE_PATTERN.sub("[redacted phone number]", text)
 
 
+def _http_status_error_detail(exc: httpx.HTTPStatusError) -> str:
+    parts = [f"HTTP {exc.response.status_code}"]
+    try:
+        payload = exc.response.json()
+    except ValueError:
+        payload = None
+
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        status = error.get("status")
+        message = error.get("message")
+        if isinstance(status, str):
+            parts.append(f"status={status[:100]!r}")
+        if isinstance(message, str):
+            parts.append(f"message={message[:500]!r}")
+    return f" ({'; '.join(parts)})"
+
+
 async def _find_or_create_sheet(
     client: httpx.AsyncClient,
     headers: dict[str, str],
@@ -162,4 +180,11 @@ async def save_qa_to_google_sheet(question: str, answer: str) -> None:
                         question, answer, include_headers=created,
                     )
     except (GoogleAuthError, requests.RequestException, httpx.HTTPError, ValueError) as exc:
-        raise GoogleSheetsError("Google Drive or Sheets write failed") from exc
+        detail = (
+            _http_status_error_detail(exc)
+            if isinstance(exc, httpx.HTTPStatusError)
+            else ""
+        )
+        raise GoogleSheetsError(
+            f"Google Drive or Sheets write failed{detail}"
+        ) from exc

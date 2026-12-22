@@ -342,7 +342,16 @@ def test_google_sheets_does_not_fallback_on_forbidden_response(monkeypatch):
         async def post(self, url, **_kwargs):
             requests.append(url)
             request = google_sheets.httpx.Request("POST", url)
-            response = google_sheets.httpx.Response(403, request=request)
+            response = google_sheets.httpx.Response(
+                403,
+                request=request,
+                json={
+                    "error": {
+                        "status": "PERMISSION_DENIED",
+                        "message": "Service account cannot create files in this folder",
+                    }
+                },
+            )
             raise google_sheets.httpx.HTTPStatusError(
                 "Forbidden", request=request, response=response
             )
@@ -361,9 +370,11 @@ def test_google_sheets_does_not_fallback_on_forbidden_response(monkeypatch):
         lambda **_kwargs: FakeHttpClient(),
     )
 
-    with pytest.raises(main.GoogleSheetsError):
+    with pytest.raises(main.GoogleSheetsError) as exc_info:
         asyncio.run(google_sheets.save_qa_to_google_sheet("Question", "Answer"))
 
+    assert "status='PERMISSION_DENIED'" in str(exc_info.value)
+    assert "Service account cannot create files in this folder" in str(exc_info.value)
     assert len(requests) == 1
     assert requests[0].endswith(
         "/spreadsheet-id/values/Sheet1%21A%3AC:append"
