@@ -1,5 +1,5 @@
 # MoMo-API-Assist
-MoMo Assist — an AI support agent for MTN MoMo Open APIs.
+MoMo  API AI Assist — an AI support agent for MTN MoMo Open APIs.
 
 ## Using the chat widget
 
@@ -46,7 +46,7 @@ restarting the server.
 Local support tickets are held in memory for the lifetime of the running process;
 they are not delivered to an external support system.
 
-### Chat with MoMo Assist
+### Chat with MoMo  API AI Assist
 
 - Type a question in the message box and press **Send** or **Enter**.
 - Press **Shift+Enter** in the message box to add a new line.

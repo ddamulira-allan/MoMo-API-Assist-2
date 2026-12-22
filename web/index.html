@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>MoMo Assist</title>
+<meta name="theme-color" content="#ffcb05" />
+<link rel="icon" href="/assets/favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<title>MoMo  API AI Assist</title>
 <style>
   :root {
     color-scheme: light;
@@ -53,9 +57,10 @@
     flex: 0 0 42px;
     place-items: center;
     border-radius: 14px;
-    background: var(--brand);
-    font-weight: 800;
+    overflow: hidden;
+    background: #bfe1fa;
   }
+  .brand-mark img { width: 100%; height: 100%; object-fit: cover; }
   .brand-copy { min-width: 0; }
   .brand-title { font-size: 16px; font-weight: 750; letter-spacing: -.02em; }
   .brand-subtitle { color: var(--muted); font-size: 12px; }
@@ -210,9 +215,11 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="brand-mark" aria-hidden="true">M</div>
+    <div class="brand-mark" aria-hidden="true">
+      <img src="/assets/app-icon.jpeg" alt="" />
+    </div>
     <div class="brand-copy">
-      <div class="brand-title">MoMo Assist</div>
+      <div class="brand-title">MoMo  API AI Assist</div>
       <div class="brand-subtitle">MTN MoMo API support · Read-only</div>
     </div>
     <div class="status">Ready to help</div>
@@ -261,7 +268,7 @@ document.querySelector(".suggestions").addEventListener("click", (e) => {
 });
 function addTyping() {
   const el = document.createElement("div");
-  el.className = "typing"; el.textContent = "MoMo Assist is typing…";
+  el.className = "typing"; el.textContent = "MoMo  API AI Assist is typing…";
   log.appendChild(el); log.scrollTop = log.scrollHeight; return el;
 }
 form.addEventListener("submit", async (e) => {
