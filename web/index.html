@@ -142,9 +142,30 @@
     border: 1px solid var(--line);
     background: #f8f9fb;
     border-bottom-left-radius: 5px;
+    white-space: normal;
+  }
+  .bot p { margin: 0 0 10px; }
+  .bot p:last-child { margin-bottom: 0; }
+  .bot h1, .bot h2, .bot h3, .bot h4, .bot h5, .bot h6 {
+    margin: 16px 0 8px;
+    line-height: 1.3;
+  }
+  .bot h1:first-child, .bot h2:first-child, .bot h3:first-child,
+  .bot h4:first-child, .bot h5:first-child, .bot h6:first-child { margin-top: 0; }
+  .bot ul, .bot ol { margin: 0 0 12px; padding-left: 24px; }
+  .bot li + li { margin-top: 4px; }
+  .bot blockquote {
+    margin: 0 0 12px;
+    padding-left: 12px;
+    border-left: 3px solid #c6d0d8;
+    color: #53606a;
   }
   .bot code, .bot pre { background: #eceff3; border-radius: 6px; }
-  .bot pre { max-width: 100%; padding: 10px; overflow-x: auto; font-size: 13px; }
+  .bot code { padding: 2px 4px; font-size: .92em; }
+  .bot pre { max-width: 100%; margin: 0 0 12px; padding: 10px; overflow-x: auto; font-size: 13px; }
+  .bot pre code { padding: 0; background: transparent; }
+  .bot a { color: #005b83; text-decoration: underline; text-underline-offset: 2px; }
+  .bot hr { margin: 12px 0; border: 0; border-top: 1px solid var(--line); }
   .composer {
     padding: 14px 20px max(16px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
@@ -255,9 +276,9 @@
       <div class="suggestions" aria-label="Suggested questions">
         <button class="suggestion" type="button">What business use cases does MoMo API power?</button>
 <button class="suggestion" type="button">What is required to move from sandbox to production?</button>
-<button class="suggestion" type="button">How do we handle failed payments and reconciliation?</button>
+<button class="suggestion" type="button">How to handle errors and reconciliation?</button>
 <button class="suggestion" type="button">How does the One API improve security and uptime?</button>
-<button class="suggestion" type="button">How do we plan our migration from MoMo Legacy?</button>
+<button class="suggestion" type="button">How do you plan the migration from MoMo Legacy?</button>
       </div>
     </section>
   </main>
@@ -281,8 +302,120 @@ function add(role, text) {
   welcome?.remove();
   const el = document.createElement("div");
   el.className = "msg " + (role === "user" ? "user" : "bot");
-  el.textContent = text;
+  if (role === "user") el.textContent = text;
+  else renderMarkdown(el, text);
   log.appendChild(el); log.scrollTop = log.scrollHeight; return el;
+}
+function appendInline(parent, text) {
+  const pattern = /(\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|__(.+?)__|(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!_)_([^_\n]+)_(?!_)|`([^`\n]+)`)/g;
+  let start = 0;
+  for (const match of text.matchAll(pattern)) {
+    parent.append(document.createTextNode(text.slice(start, match.index)));
+    let node;
+    if (match[2] !== undefined) {
+      const href = match[3];
+      if (/^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href)) {
+        node = document.createElement("a");
+        node.href = href;
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+        node.textContent = match[2];
+      }
+    } else if (match[4] !== undefined || match[5] !== undefined) {
+      node = document.createElement("strong");
+      node.textContent = match[4] ?? match[5];
+    } else if (match[6] !== undefined || match[7] !== undefined) {
+      node = document.createElement("em");
+      node.textContent = match[6] ?? match[7];
+    } else {
+      node = document.createElement("code");
+      node.textContent = match[8];
+    }
+    parent.append(node || document.createTextNode(match[0]));
+    start = match.index + match[0].length;
+  }
+  parent.append(document.createTextNode(text.slice(start)));
+}
+function renderMarkdown(container, markdown) {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const isBlockStart = (line) =>
+    /^(#{1,6})\s+/.test(line) ||
+    /^\s*(?:[-*+]|\d+[.)])\s+/.test(line) ||
+    /^\s*>/.test(line) ||
+    /^\s*```/.test(line) ||
+    /^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line);
+
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+
+    if (/^\s*```/.test(line)) {
+      i++;
+      const codeLines = [];
+      while (i < lines.length && !/^\s*```/.test(lines[i])) codeLines.push(lines[i++]);
+      if (i < lines.length) i++;
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.textContent = codeLines.join("\n");
+      pre.append(code);
+      container.append(pre);
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+    if (heading) {
+      const element = document.createElement(`h${heading[1].length}`);
+      appendInline(element, heading[2]);
+      container.append(element);
+      i++;
+      continue;
+    }
+
+    if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) {
+      container.append(document.createElement("hr"));
+      i++;
+      continue;
+    }
+
+    const listItem = line.match(/^\s*(?:([-*+])|(\d+)[.)])\s+(.+)$/);
+    if (listItem) {
+      const ordered = listItem[2] !== undefined;
+      const list = document.createElement(ordered ? "ol" : "ul");
+      if (ordered && Number(listItem[2]) !== 1) list.start = Number(listItem[2]);
+      while (i < lines.length) {
+        const item = lines[i].match(/^\s*(?:([-*+])|(\d+)[.)])\s+(.+)$/);
+        if (!item || (item[2] !== undefined) !== ordered) break;
+        const li = document.createElement("li");
+        appendInline(li, item[3]);
+        list.append(li);
+        i++;
+      }
+      container.append(list);
+      continue;
+    }
+
+    if (/^\s*>/.test(line)) {
+      const quote = document.createElement("blockquote");
+      const paragraph = document.createElement("p");
+      const quoteLines = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) {
+        quoteLines.push(lines[i++].replace(/^\s*>\s?/, ""));
+      }
+      appendInline(paragraph, quoteLines.join(" "));
+      quote.append(paragraph);
+      container.append(quote);
+      continue;
+    }
+
+    const paragraphLines = [line];
+    i++;
+    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
+      paragraphLines.push(lines[i++]);
+    }
+    const paragraph = document.createElement("p");
+    appendInline(paragraph, paragraphLines.join(" "));
+    container.append(paragraph);
+  }
 }
 document.querySelector(".suggestions").addEventListener("click", (e) => {
   const button = e.target.closest("button");

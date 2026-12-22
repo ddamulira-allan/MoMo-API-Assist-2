@@ -141,6 +141,9 @@ available to the assistant.
 
 - Type a question in the message box and press **Send** or **Enter**.
 - Press **Shift+Enter** in the message box to add a new line.
+- Assistant replies display Markdown headings, lists, emphasis, links, quotes,
+  and code blocks as formatted content. Raw HTML in replies is displayed as
+  text, not executed.
 - Keep the current conversation open to preserve its recent message history.
 - Ask to create a support ticket when the agent cannot resolve an issue.
 
