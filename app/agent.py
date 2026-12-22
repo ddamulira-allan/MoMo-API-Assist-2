@@ -4,7 +4,7 @@ import httpx
 from dotenv import load_dotenv
 from .errors import ERROR_CATALOGUE, create_ticket
 from .momo_client import MoMoClient, MoMoError
-from .prompts import SYSTEM_PROMPT
+from .prompts import load_knowledge
 
 load_dotenv()
 gemini_api_key = os.getenv("GEMINI_API_KEY")
@@ -134,7 +134,7 @@ async def run_agent(history: list[dict]) -> str:
         for tool in tools
     ]
     payload = {
-        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "system_instruction": {"parts": [{"text": load_knowledge()}]},
         "contents": contents,
         "tools": [{"function_declarations": declarations}] if declarations else [],
         "toolConfig": {

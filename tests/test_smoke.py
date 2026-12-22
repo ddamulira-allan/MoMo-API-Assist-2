@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.errors import ERROR_CATALOGUE, TICKETS, create_ticket
 from app import agent
+from app import prompts
 from app.momo_client import MoMoClient, MoMoError
 from app.main import app
 
@@ -44,6 +45,34 @@ def test_chat_works_without_gemini_key(monkeypatch):
     ]})
     assert r.status_code == 200
     assert "Payer does not exist." in r.json()["reply"]
+
+def test_chat_uses_latest_knowledge_without_restart(monkeypatch, tmp_path):
+    knowledge_file = tmp_path / "knowledge.md"
+    knowledge_file.write_text("First version", encoding="utf-8")
+    monkeypatch.setattr(prompts, "KNOWLEDGE_FILE", knowledge_file)
+    observed_knowledge = []
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+
+    class FakeClient:
+        async def post(self, path, json):
+            observed_knowledge.append(
+                json["system_instruction"]["parts"][0]["text"]
+            )
+            return FakeResponse()
+
+    monkeypatch.setattr(agent, "client", FakeClient())
+    history = [{"role": "user", "content": "Hello"}]
+
+    assert asyncio.run(agent.run_agent(history)) == "ok"
+    knowledge_file.write_text("Updated version", encoding="utf-8")
+    assert asyncio.run(agent.run_agent(history)) == "ok"
+    assert observed_knowledge == ["First version", "Updated version"]
 
 def test_momo_client_reports_missing_credentials(monkeypatch):
     for name in (

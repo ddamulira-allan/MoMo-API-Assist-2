@@ -38,6 +38,11 @@ cannot retrieve live account or transaction data. In a Render deployment, set
 `GEMINI_API_KEY` as the service's secret environment variable; no MoMo keys are
 needed for knowledge-based support.
 
+The Gemini assistant's editable instructions and API guidance are in the
+repository-root `knowledge.md` file. The app reads it for each Gemini-powered
+chat request, so changes to that file take effect on the next request without
+restarting the server.
+
 Local support tickets are held in memory for the lifetime of the running process;
 they are not delivered to an external support system.
 
