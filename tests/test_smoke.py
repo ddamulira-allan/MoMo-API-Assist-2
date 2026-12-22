@@ -304,7 +304,7 @@ def test_google_sheets_creates_fallback_log_when_configured_sheet_is_missing(mon
 
     asyncio.run(google_sheets.save_qa_to_google_sheet("Question", "Answer"))
 
-    assert google_sheets._DRIVE_FILE_SCOPE in captured["scopes"]
+    assert google_sheets._DRIVE_SCOPE in captured["scopes"]
     requests = captured["requests"]
     assert requests[0][0] == "post"
     assert requests[1][0] == "get"

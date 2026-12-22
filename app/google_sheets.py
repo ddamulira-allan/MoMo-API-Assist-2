@@ -13,7 +13,7 @@ _UUID_PATTERN = re.compile(
 )
 _PHONE_PATTERN = re.compile(r"(?<!\w)\+?\d[\d ().-]{6,}\d(?!\w)")
 _SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
-_DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive"
 _SHEET_NAME = "MoMo API Q&A Log"
 _SHEET_MIME_TYPE = "application/vnd.google-apps.spreadsheet"
 _sheet_creation_lock = asyncio.Lock()
@@ -125,7 +125,7 @@ async def save_qa_to_google_sheet(question: str, answer: str) -> None:
         credentials_info = json.loads(service_account_json)
         scopes = [_SHEETS_SCOPE]
         if not spreadsheet_id or folder_id:
-            scopes.append(_DRIVE_FILE_SCOPE)
+            scopes.append(_DRIVE_SCOPE)
         credentials = Credentials.from_service_account_info(
             credentials_info,
             scopes=scopes,

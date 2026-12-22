@@ -66,7 +66,8 @@ To configure the integration:
    **Editor** access. The app creates a `MoMo API Q&A Log` spreadsheet in this
    folder the first time an API client opts in; it reuses that spreadsheet afterward.
    The first saved row includes the `Timestamp`, `Question`, and `Answer`
-   headers.
+   headers. Folder lookup and creation use the Google Drive API's full Drive
+   scope, so limit the service account's Drive sharing to this folder.
 3. Set `GOOGLE_DRIVE_FOLDER_ID` to the folder ID from its Drive URL. For the
    folder link provided for this project, the ID is
    `1YCKoELGG1j0lU-mDwuJbvO5NvrAzkKhw`.
