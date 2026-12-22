@@ -38,6 +38,10 @@ cannot retrieve live account or transaction data. In a Render deployment, set
 `GEMINI_API_KEY` as the service's secret environment variable; no MoMo keys are
 needed for knowledge-based support.
 
+For local development, copy `.env.example` to `.env` and add your Gemini API
+key there. The `.env` file is gitignored; do not commit or share it. Restart
+the app after setting the key.
+
 The Gemini assistant's editable instructions and API guidance are in the
 repository-root `knowledge.md` file. The app reads it for each Gemini-powered
 chat request, so changes to that file take effect on the next request without
