@@ -8,7 +8,7 @@
 <style>
   :root {
     color-scheme: light;
-    --brand: #ffcb05;
+    --brand: #004F71;
     --ink: #17191c;
     --muted: #68717d;
     --line: #e7e9ed;
@@ -98,10 +98,10 @@
     gap: 8px;
     margin-bottom: 14px;
     padding: 6px 10px;
-    border: 1px solid #5d9bd9;
+    border: 1px solid rgb(0 79 113 / 25%);
     border-radius: 999px;
-    background: #fffaf0;
-    color: #705b08;
+    background: rgb(0 79 113 / 6%);
+    color: var(--brand);
     font-size: 12px;
     font-weight: 650;
   }
@@ -124,9 +124,9 @@
     cursor: pointer;
     transition: border-color .15s, background .15s, transform .15s;
   }
-  .suggestion:hover { transform: translateY(-1px); border-color: #e6c63c; background: #fffdf6; }
+  .suggestion:hover { transform: translateY(-1px); border-color: var(--brand); background: rgb(0 79 113 / 4%); }
   .suggestion:focus-visible, button:focus-visible, textarea:focus-visible {
-    outline: 3px solid rgb(224 181 0 / 40%);
+    outline: 3px solid rgb(0 79 113 / 40%);
     outline-offset: 2px;
   }
   .msg {
