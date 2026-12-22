@@ -240,6 +240,132 @@ def test_google_sheets_creates_log_in_configured_drive_folder(monkeypatch):
     ]
     assert append_request[2]["json"]["values"][1][1:] == ["Question", "Answer"]
 
+def test_google_sheets_creates_fallback_log_when_configured_sheet_is_missing(monkeypatch):
+    from google.oauth2.service_account import Credentials
+
+    captured = {"requests": [], "scopes": []}
+
+    class FakeCredentials:
+        token = "test-token"
+
+        def refresh(self, _request):
+            pass
+
+    class FakeResponse:
+        def __init__(self, data=None):
+            self.data = data or {}
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    class FakeHttpClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, _exc_type, _exc, _traceback):
+            pass
+
+        async def get(self, url, **kwargs):
+            captured["requests"].append(("get", url, kwargs))
+            return FakeResponse({"files": []})
+
+        async def post(self, url, **kwargs):
+            captured["requests"].append(("post", url, kwargs))
+            if url.endswith("/missing-sheet-id/values/Sheet1%21A%3AC:append"):
+                request = google_sheets.httpx.Request("POST", url)
+                response = google_sheets.httpx.Response(404, request=request)
+                raise google_sheets.httpx.HTTPStatusError(
+                    "Spreadsheet not found", request=request, response=response
+                )
+            if url.endswith("/drive/v3/files"):
+                return FakeResponse({"id": "fallback-sheet-id"})
+            return FakeResponse()
+
+    def fake_credentials_from_info(_info, **kwargs):
+        captured["scopes"] = kwargs["scopes"]
+        return FakeCredentials()
+
+    monkeypatch.setenv("GOOGLE_SHEETS_SPREADSHEET_ID", "missing-sheet-id")
+    monkeypatch.setenv("GOOGLE_DRIVE_FOLDER_ID", "provided-folder-id")
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"type":"service_account"}')
+    monkeypatch.setattr(
+        Credentials,
+        "from_service_account_info",
+        fake_credentials_from_info,
+    )
+    monkeypatch.setattr(
+        google_sheets.httpx,
+        "AsyncClient",
+        lambda **_kwargs: FakeHttpClient(),
+    )
+
+    asyncio.run(google_sheets.save_qa_to_google_sheet("Question", "Answer"))
+
+    assert google_sheets._DRIVE_FILE_SCOPE in captured["scopes"]
+    requests = captured["requests"]
+    assert requests[0][0] == "post"
+    assert requests[1][0] == "get"
+    assert requests[2][0] == "post"
+    assert requests[2][2]["json"]["parents"] == ["provided-folder-id"]
+    assert requests[3][1].endswith(
+        "/fallback-sheet-id/values/Sheet1%21A%3AC:append"
+    )
+    assert requests[3][2]["json"]["values"][0] == [
+        "Timestamp", "Question", "Answer"
+    ]
+    assert requests[3][2]["json"]["values"][1][1:] == ["Question", "Answer"]
+
+def test_google_sheets_does_not_fallback_on_forbidden_response(monkeypatch):
+    from google.oauth2.service_account import Credentials
+
+    requests = []
+
+    class FakeCredentials:
+        token = "test-token"
+
+        def refresh(self, _request):
+            pass
+
+    class FakeHttpClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, _exc_type, _exc, _traceback):
+            pass
+
+        async def post(self, url, **_kwargs):
+            requests.append(url)
+            request = google_sheets.httpx.Request("POST", url)
+            response = google_sheets.httpx.Response(403, request=request)
+            raise google_sheets.httpx.HTTPStatusError(
+                "Forbidden", request=request, response=response
+            )
+
+    monkeypatch.setenv("GOOGLE_SHEETS_SPREADSHEET_ID", "spreadsheet-id")
+    monkeypatch.setenv("GOOGLE_DRIVE_FOLDER_ID", "provided-folder-id")
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"type":"service_account"}')
+    monkeypatch.setattr(
+        Credentials,
+        "from_service_account_info",
+        lambda _info, **_kwargs: FakeCredentials(),
+    )
+    monkeypatch.setattr(
+        google_sheets.httpx,
+        "AsyncClient",
+        lambda **_kwargs: FakeHttpClient(),
+    )
+
+    with pytest.raises(main.GoogleSheetsError):
+        asyncio.run(google_sheets.save_qa_to_google_sheet("Question", "Answer"))
+
+    assert len(requests) == 1
+    assert requests[0].endswith(
+        "/spreadsheet-id/values/Sheet1%21A%3AC:append"
+    )
+
 def test_chat_uses_latest_knowledge_without_restart(monkeypatch, tmp_path):
     knowledge_file = tmp_path / "knowledge.md"
     knowledge_file.write_text("First version", encoding="utf-8")

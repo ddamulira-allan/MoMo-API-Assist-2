@@ -124,7 +124,7 @@ async def save_qa_to_google_sheet(question: str, answer: str) -> None:
     try:
         credentials_info = json.loads(service_account_json)
         scopes = [_SHEETS_SCOPE]
-        if not spreadsheet_id:
+        if not spreadsheet_id or folder_id:
             scopes.append(_DRIVE_FILE_SCOPE)
         credentials = Credentials.from_service_account_info(
             credentials_info,
@@ -134,10 +134,22 @@ async def save_qa_to_google_sheet(question: str, answer: str) -> None:
         headers = {"Authorization": f"Bearer {credentials.token}"}
         async with httpx.AsyncClient(timeout=15) as client:
             if spreadsheet_id:
-                await _append_qa(
-                    client, headers, spreadsheet_id, sheet_range,
-                    question, answer, include_headers=False,
-                )
+                try:
+                    await _append_qa(
+                        client, headers, spreadsheet_id, sheet_range,
+                        question, answer, include_headers=False,
+                    )
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code != 404 or not folder_id:
+                        raise
+                    async with _sheet_creation_lock:
+                        fallback_id, created = await _find_or_create_sheet(
+                            client, headers, folder_id
+                        )
+                    await _append_qa(
+                        client, headers, fallback_id, sheet_range,
+                        question, answer, include_headers=created,
+                    )
             else:
                 async with _sheet_creation_lock:
                     spreadsheet_id, created = await _find_or_create_sheet(

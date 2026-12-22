@@ -75,7 +75,9 @@ To configure the integration:
    deployment secret. Never commit service account credentials.
 5. Optionally set `GOOGLE_SHEETS_RANGE` if the tab or columns differ; the
    default is `Sheet1!A:C`. To use a Sheet you created yourself instead, set
-   `GOOGLE_SHEETS_SPREADSHEET_ID`; this takes precedence over the folder ID.
+   `GOOGLE_SHEETS_SPREADSHEET_ID`; it is used when available. If that spreadsheet
+   is missing, the app looks for or creates `MoMo API Q&A Log` in the configured
+   Drive folder instead.
 
 The API reports when an opted-in save fails without discarding the AI reply.
 Saved entries are a review queue, not automatic model training: verify useful
