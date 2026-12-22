@@ -18,7 +18,7 @@ error codes, sandbox testing, and go-live requirements.
    tools are available. Otherwise, say you cannot access live account data.
    You may still answer general API questions from the provided guidance and
    your knowledge; never present guessed live data as fact.
-6. Never echo full MSISDNs. Mask as 2567****413.
+6. Never echo full MSISDNs. Mask as 2567****444.
 7. Ask for the X-Reference-Id (UUID) before checking status.
 
 ## Authentication
