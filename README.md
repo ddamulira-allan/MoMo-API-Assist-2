@@ -50,6 +50,38 @@ restarting the server.
 Local support tickets are held in memory for the lifetime of the running process;
 they are not delivered to an external support system.
 
+### Optional Google Sheets Q&A logging
+
+The browser chat does not save conversations. Other API clients can explicitly
+opt in by sending `"save_to_drive": true` with a `/chat` request; only the
+latest question and its reply, plus a UTC timestamp, are appended. Phone numbers
+and UUID-formatted references are redacted before saving. API clients must get
+user consent and warn users not to include other personal or sensitive
+information.
+
+To configure the integration:
+
+1. Enable the Google Sheets API and Google Drive API in a Google Cloud project,
+   then create a service account.
+2. Share the Drive folder with the service account's email address and grant it
+   **Editor** access. The app creates a `MoMo API Q&A Log` spreadsheet in this
+   folder the first time an API client opts in; it reuses that spreadsheet afterward.
+   The first saved row includes the `Timestamp`, `Question`, and `Answer`
+   headers.
+3. Set `GOOGLE_DRIVE_FOLDER_ID` to the folder ID from its Drive URL. For the
+   folder link provided for this project, the ID is
+   `1YCKoELGG1j0lU-mDwuJbvO5NvrAzkKhw`.
+4. Set `GOOGLE_SERVICE_ACCOUNT_JSON` to the service account JSON as a
+   deployment secret. Never commit service account credentials.
+5. Optionally set `GOOGLE_SHEETS_RANGE` if the tab or columns differ; the
+   default is `Sheet1!A:C`. To use a Sheet you created yourself instead, set
+   `GOOGLE_SHEETS_SPREADSHEET_ID`; this takes precedence over the folder ID.
+
+The API reports when an opted-in save fails without discarding the AI reply.
+Saved entries are a review queue, not automatic model training: verify useful
+answers, then add generalized, trusted guidance to `knowledge.md` to make it
+available to the assistant.
+
 ### Chat with MoMo API AI Assist
 
 - Type a question in the message box and press **Send** or **Enter**.

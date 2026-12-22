@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .agent import run_agent
+from .google_sheets import GoogleSheetsError, save_qa_to_google_sheet
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("momo-assist")
@@ -28,10 +29,13 @@ class Message(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[Message] = Field(max_length=40)
+    save_to_drive: bool = False
 
 
 class ChatResponse(BaseModel):
     reply: str
+    saved: bool = False
+    save_error: str | None = None
 
 
 _hits: dict[str, list[float]] = defaultdict(list)
@@ -55,8 +59,21 @@ async def chat(req: ChatRequest, request: Request) -> ChatResponse:
     if not history or history[-1]["role"] != "user":
         raise HTTPException(400, "Last message must be from the user.")
     reply = await run_agent(history)
+    saved = False
+    save_error = None
+    if req.save_to_drive:
+        try:
+            await save_qa_to_google_sheet(history[-1]["content"], reply)
+        except GoogleSheetsError:
+            log.exception("Google Sheets save failed")
+            save_error = (
+                "The reply was generated, but could not be saved. "
+                "Check the Google Sheets configuration and access."
+            )
+        else:
+            saved = True
     log.info("chat ip=%s turns=%d reply_len=%d", ip, len(history), len(reply))
-    return ChatResponse(reply=reply)
+    return ChatResponse(reply=reply, saved=saved, save_error=save_error)
 
 
 @app.get("/health")

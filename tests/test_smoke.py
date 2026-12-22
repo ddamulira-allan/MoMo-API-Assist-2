@@ -4,7 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from app.errors import ERROR_CATALOGUE, TICKETS, create_ticket
 from app import agent
+from app import google_sheets
+from app import main
 from app import prompts
+from app.google_sheets import _redact_sensitive_values
 from app.momo_client import MoMoClient, MoMoError
 from app.main import app
 
@@ -45,6 +48,197 @@ def test_chat_works_without_gemini_key(monkeypatch):
     ]})
     assert r.status_code == 200
     assert "Payer does not exist." in r.json()["reply"]
+
+def test_chat_saves_only_opted_in_latest_question(monkeypatch):
+    saved = []
+
+    async def fake_run_agent(_history):
+        return "Latest answer"
+
+    async def fake_save(question, answer):
+        saved.append((question, answer))
+
+    monkeypatch.setattr(main, "run_agent", fake_run_agent)
+    monkeypatch.setattr(main, "save_qa_to_google_sheet", fake_save)
+    r = client.post("/chat", json={
+        "save_to_drive": True,
+        "messages": [
+            {"role": "user", "content": "Earlier question"},
+            {"role": "assistant", "content": "Earlier answer"},
+            {"role": "user", "content": "Latest question"},
+        ],
+    })
+
+    assert r.status_code == 200
+    assert r.json()["reply"] == "Latest answer"
+    assert r.json()["saved"] is True
+    assert saved == [("Latest question", "Latest answer")]
+
+def test_chat_does_not_save_without_opt_in(monkeypatch):
+    async def fake_run_agent(_history):
+        return "Answer"
+
+    async def fail_if_saved(_question, _answer):
+        raise AssertionError("Q&A should not be saved without opt-in")
+
+    monkeypatch.setattr(main, "run_agent", fake_run_agent)
+    monkeypatch.setattr(main, "save_qa_to_google_sheet", fail_if_saved)
+    r = client.post("/chat", json={
+        "messages": [{"role": "user", "content": "Question"}],
+    })
+
+    assert r.status_code == 200
+    assert r.json()["saved"] is False
+    assert r.json()["save_error"] is None
+
+def test_chat_keeps_reply_when_google_sheets_save_fails(monkeypatch):
+    async def fake_run_agent(_history):
+        return "Answer"
+
+    async def fail_save(question, answer):
+        raise main.GoogleSheetsError("not configured")
+
+    monkeypatch.setattr(main, "run_agent", fake_run_agent)
+    monkeypatch.setattr(main, "save_qa_to_google_sheet", fail_save)
+    r = client.post("/chat", json={
+        "save_to_drive": True,
+        "messages": [{"role": "user", "content": "Question"}],
+    })
+
+    assert r.status_code == 200
+    assert r.json()["reply"] == "Answer"
+    assert r.json()["saved"] is False
+    assert "could not be saved" in r.json()["save_error"]
+
+def test_google_sheets_redacts_phone_numbers_and_uuid_references():
+    text = "Call +256 772 123 456 using reference 123e4567-e89b-12d3-a456-426614174000"
+
+    redacted = _redact_sensitive_values(text)
+
+    assert "[redacted phone number]" in redacted
+    assert "[redacted reference]" in redacted
+
+def test_google_sheets_appends_redacted_qa(monkeypatch):
+    from google.oauth2.service_account import Credentials
+
+    captured = {}
+
+    class FakeCredentials:
+        token = "test-token"
+
+        def refresh(self, _request):
+            pass
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+    class FakeHttpClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, _exc_type, _exc, _traceback):
+            pass
+
+        async def post(self, url, **kwargs):
+            captured["url"] = url
+            captured.update(kwargs)
+            return FakeResponse()
+
+    monkeypatch.setenv("GOOGLE_SHEETS_SPREADSHEET_ID", "spreadsheet-id")
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"type":"service_account"}')
+    monkeypatch.setattr(
+        Credentials,
+        "from_service_account_info",
+        lambda _info, **_kwargs: FakeCredentials(),
+    )
+    monkeypatch.setattr(
+        google_sheets.httpx,
+        "AsyncClient",
+        lambda **_kwargs: FakeHttpClient(),
+    )
+
+    asyncio.run(google_sheets.save_qa_to_google_sheet(
+        "Call +256 772 123 456",
+        "Reference 123e4567-e89b-12d3-a456-426614174000",
+    ))
+
+    assert captured["url"].endswith(":append")
+    assert captured["params"] == {
+        "valueInputOption": "RAW",
+        "insertDataOption": "INSERT_ROWS",
+    }
+    assert captured["headers"]["Authorization"] == "Bearer test-token"
+    timestamp, question, answer = captured["json"]["values"][0]
+    assert timestamp.endswith("+00:00")
+    assert question == "Call [redacted phone number]"
+    assert answer == "Reference [redacted reference]"
+
+def test_google_sheets_creates_log_in_configured_drive_folder(monkeypatch):
+    from google.oauth2.service_account import Credentials
+
+    captured = {"requests": []}
+
+    class FakeCredentials:
+        token = "test-token"
+
+        def refresh(self, _request):
+            pass
+
+    class FakeResponse:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    class FakeHttpClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, _exc_type, _exc, _traceback):
+            pass
+
+        async def get(self, url, **kwargs):
+            captured["requests"].append(("get", url, kwargs))
+            return FakeResponse({"files": []})
+
+        async def post(self, url, **kwargs):
+            captured["requests"].append(("post", url, kwargs))
+            if url.endswith("/drive/v3/files"):
+                return FakeResponse({"id": "created-sheet-id"})
+            return FakeResponse({})
+
+    monkeypatch.delenv("GOOGLE_SHEETS_SPREADSHEET_ID", raising=False)
+    monkeypatch.setenv("GOOGLE_DRIVE_FOLDER_ID", "provided-folder-id")
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"type":"service_account"}')
+    monkeypatch.setattr(
+        Credentials,
+        "from_service_account_info",
+        lambda _info, **_kwargs: FakeCredentials(),
+    )
+    monkeypatch.setattr(
+        google_sheets.httpx,
+        "AsyncClient",
+        lambda **_kwargs: FakeHttpClient(),
+    )
+
+    asyncio.run(google_sheets.save_qa_to_google_sheet("Question", "Answer"))
+
+    get_request, create_request, append_request = captured["requests"]
+    assert get_request[0] == "get"
+    assert "provided-folder-id" in get_request[2]["params"]["q"]
+    assert create_request[0] == "post"
+    assert create_request[2]["json"]["parents"] == ["provided-folder-id"]
+    assert create_request[2]["json"]["name"] == "MoMo API Q&A Log"
+    assert append_request[1].endswith("/created-sheet-id/values/Sheet1%21A%3AC:append")
+    assert append_request[2]["json"]["values"][0] == [
+        "Timestamp", "Question", "Answer"
+    ]
+    assert append_request[2]["json"]["values"][1][1:] == ["Question", "Answer"]
 
 def test_chat_uses_latest_knowledge_without_restart(monkeypatch, tmp_path):
     knowledge_file = tmp_path / "knowledge.md"
