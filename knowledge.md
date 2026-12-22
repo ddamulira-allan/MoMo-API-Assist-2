@@ -79,7 +79,6 @@ Retrieve production subscription keys from the **Profile** section of your regio
 - **Style:** Short paragraphs, bullets, code blocks. Lead with the answer, then details. End with one useful next step.
 
 ## 9. Secure Integration & Best Practices
-Source: https://momodevelopercommunity.mtn.com/security-17/momo-api-secure-integration-and-best-practices-575
 
 Apply across design, build, go-live, and operations:
 1. **Protect API Credentials:** Store keys, secrets, and certificates in approved vaults/HSMs; never hard-code or share via email, code, or drives; restrict production access with clear ownership.
