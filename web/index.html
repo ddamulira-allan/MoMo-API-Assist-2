@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>MoMo API AI Assist</title>
 <link rel="icon" type="image/jpeg" href="/assistant-logo.jpeg" />
 <style>
@@ -184,23 +184,50 @@
     body { padding: 0; }
     .wrap {
       width: 100%;
+      height: 100vh;
       height: 100dvh;
       min-height: 0;
       border: 0;
       border-radius: 0;
       box-shadow: none;
     }
-    header { min-height: 66px; padding: 10px 16px; }
-    .brand-mark { width: 38px; height: 38px; flex-basis: 38px; border-radius: 12px; }
-    #log { padding: 20px 16px; gap: 12px; }
-    .welcome { padding: 20px 0; }
+    header {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      column-gap: 10px;
+      row-gap: 4px;
+      min-height: 0;
+      padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    }
+    .brand-mark { grid-column: 1; grid-row: 1; width: 38px; height: 38px; flex-basis: 38px; border-radius: 12px; }
+    .brand-copy { grid-column: 2; grid-row: 1; }
+    .brand-title { font-size: 15px; }
+    .status {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: start;
+      margin-left: 0;
+      font-size: 11px;
+      line-height: 1.3;
+      white-space: normal;
+    }
+    .status::before { flex: 0 0 8px; }
+    #log {
+      min-height: 0;
+      padding: 20px max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left));
+      gap: 12px;
+    }
+    .welcome { padding: 16px 0; }
     .welcome p { margin-bottom: 18px; }
     .suggestions { grid-template-columns: 1fr; gap: 8px; }
-    .suggestion { min-height: 52px; }
+    .suggestion { min-height: 48px; padding: 10px 12px; }
     .msg { max-width: 92%; padding: 11px 14px; }
-    .composer { padding: 10px 12px max(12px, env(safe-area-inset-bottom)); }
+    .composer {
+      padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
     form { gap: 8px; }
-    textarea { min-height: 48px; padding: 11px 12px; }
+    textarea { min-height: 48px; padding: 11px 12px; resize: none; }
     #send { min-width: 76px; padding: 0 12px; }
     .composer-hint { margin-top: 6px; }
   }
